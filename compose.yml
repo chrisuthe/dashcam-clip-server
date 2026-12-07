@@ -1,0 +1,15 @@
+services:
+  dashcam:
+    build: .
+    restart: unless-stopped
+    environment:
+      # The same value goes into the dash cam app's "Upload token" setting.
+      DASHCAM_TOKEN: ${DASHCAM_TOKEN:?set DASHCAM_TOKEN}
+      # Oldest loop clips (and, separately, TeslaCam recent clips) are deleted past this size;
+      # locked clips and saved events are kept. 0 means no limit.
+      DASHCAM_LOOP_QUOTA_GB: "200"
+    volumes:
+      # The container runs as uid 1000, so this folder has to be writable by it.
+      - ./clips:/data
+    ports:
+      - "8080:8080"

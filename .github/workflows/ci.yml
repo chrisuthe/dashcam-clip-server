@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t dashcam-clip-server .
+      - name: Start the image and wait for its health check
+        run: |
+          docker run -d --name dashcam -e DASHCAM_TOKEN=ci-token-0123456789 dashcam-clip-server
+          for _ in $(seq 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' dashcam)
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs dashcam
+          exit 1

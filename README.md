@@ -4,7 +4,8 @@ A small server that receives dash cam clips over HTTP and keeps them on disk. It
 upload target for the [WK2 dash cam](https://github.com/chrisuthe/wk2DashCam) app, and
 any client that speaks the protocol below can use it.
 
-Python standard library only, one file, with a Dockerfile.
+One static Rust binary in a 4 MB `scratch` image. The container runs as uid 1000 and checks
+its own health with `dashcam-server healthcheck`, since the image has no shell or curl.
 
 ## Run it
 
@@ -82,11 +83,14 @@ where `<stamp>` is `YYYY-MM-DD_HH-MM-SS` and `<camera>` is one of `front`, `back
 `left_repeater`, `right_repeater`, `left_pillar`, `right_pillar`. Any other path is
 refused with `404`.
 
-## Tests
+## Build and test
 
 ```sh
-python3 -m unittest test_dashcam_server
+cargo test                  # the protocol, over real HTTP on a random port
+cargo build --release       # target/release/dashcam-server
 ```
+
+Without a Rust toolchain, `docker build .` compiles it in the builder stage.
 
 ## License
 

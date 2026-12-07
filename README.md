@@ -87,3 +87,7 @@ refused with `404`.
 ```sh
 python3 -m unittest test_dashcam_server
 ```
+
+## License
+
+[MIT](LICENSE)

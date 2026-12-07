@@ -1,12 +1,17 @@
-FROM python:3.13-alpine
+FROM rust:1-alpine AS build
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY src src
+RUN cargo build --release --locked && mkdir /empty
 
-RUN adduser -D -u 1000 dashcam && mkdir /data && chown dashcam /data
-COPY dashcam_server.py /app/dashcam_server.py
-
-USER dashcam
-ENV PYTHONUNBUFFERED=1
+# A static musl binary needs nothing else: no shell, no libc, no package manager.
+FROM scratch
+COPY --from=build /src/target/release/dashcam-server /dashcam-server
+COPY --from=build --chown=1000:1000 /empty /data
+USER 1000:1000
 VOLUME /data
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD \
-    python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
-CMD ["python", "/app/dashcam_server.py"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
+    CMD ["/dashcam-server", "healthcheck"]
+ENTRYPOINT ["/dashcam-server"]
